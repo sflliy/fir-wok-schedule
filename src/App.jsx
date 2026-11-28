@@ -262,7 +262,7 @@ export default function App() {
                   type="password"
                   inputMode="numeric"
                   maxLength={6}
-                  placeholder="默认测试: 经理8888 / 员工1234"
+                  placeholder="请输入4位PIN码 / Enter 4-digit PIN"
                   value={pinInput}
                   onChange={(e) => setPinInput(e.target.value)}
                   className="w-full px-3 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-center text-lg tracking-widest font-bold focus:outline-none focus:ring-2 focus:ring-amber-500"
