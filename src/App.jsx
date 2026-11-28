@@ -63,22 +63,12 @@ function getShiftBadgeStyle(start, end, isMe) {
   }
   const hours = calcHours(start, end);
   if (hours >= 8) {
-    // 全天长班：暖金底砖红字
     return 'bg-[#FEF3C7] text-[#9E1412] border-[#F59E0B]/40';
   }
   if (start >= '16:00') {
-    // 晚高峰班：清雅翠绿
     return 'bg-emerald-50 text-emerald-900 border-emerald-200';
   }
-  // 下午/常规班：柔和暖橙
   return 'bg-orange-50 text-orange-900 border-orange-200';
-}
-
-// 格式化为 iCalendar (.ics) 本地时间格式 YYYYMMDDTHHMMSS
-function formatIcsDateTime(dateStr, timeStr) {
-  const cleanDate = dateStr.replace(/-/g, '');
-  const [hh = '11', mm = '00'] = (timeStr || '11:00').split(':');
-  return `${cleanDate}T${hh.padStart(2, '0')}${mm.padStart(2, '0')}00`;
 }
 
 export default function App() {
@@ -243,15 +233,13 @@ export default function App() {
     setTimeout(() => setCopiedNotice(false), 2500);
   };
 
-  // 一键生成 .ics 日历文件，支持 Apple / Android 日历导入及浏览器引导
+  // 通过后端真实 .ics 接口唤起 iOS Safari / Android 系统日历导入
   const handleExportToCalendar = () => {
     if (!currentUser) return;
     const minDateStr = weekDates[0]?.dateStr || '2000-01-01';
-    const myShifts = shifts
-      .filter(
-        (s) => s.employee_id === currentUser.id && s.shift_date >= minDateStr
-      )
-      .sort((a, b) => a.shift_date.localeCompare(b.shift_date));
+    const myShifts = shifts.filter(
+      (s) => s.employee_id === currentUser.id && s.shift_date >= minDateStr
+    );
 
     if (myShifts.length === 0) {
       alert(
@@ -261,7 +249,6 @@ export default function App() {
     }
 
     const ua = navigator.userAgent.toLowerCase();
-    // 检测是否在微信内置浏览器打开
     if (ua.includes('micromessenger')) {
       alert(
         '请点击右上角「...」选择「在默认浏览器中打开」，再点击同步日历。\nPlease open this page in Safari or Chrome to add shifts to your calendar.'
@@ -269,77 +256,22 @@ export default function App() {
       return;
     }
 
-    const nowStamp =
-      new Date().toISOString().replace(/[-:]/g, '').split('.')[0] + 'Z';
-
-    const events = myShifts
-      .map((s) => {
-        const dtStart = formatIcsDateTime(s.shift_date, s.start_time);
-        const dtEnd = formatIcsDateTime(s.shift_date, s.end_time);
-        const roleNote = s.note ? ` (${s.note})` : '';
-        return [
-          'BEGIN:VEVENT',
-          `UID:firwok-${s.id}-${s.shift_date}@firwok.ca`,
-          `DTSTAMP:${nowStamp}`,
-          `DTSTART:${dtStart}`,
-          `DTEND:${dtEnd}`,
-          `SUMMARY:FIR Wok 排班 / Shift: ${s.start_time}-${s.end_time}${roleNote}`,
-          'LOCATION:FIR Wok Chinese Cuisine, Chelmsford, ON',
-          `DESCRIPTION:FIR Wok Work Shift for ${currentUser.name}${roleNote}`,
-          'BEGIN:VALARM',
-          'TRIGGER:-PT60M',
-          'ACTION:DISPLAY',
-          'DESCRIPTION:Reminder: FIR Wok shift starts in 1 hour',
-          'END:VALARM',
-          'END:VEVENT',
-        ].join('\r\n');
-      })
-      .join('\r\n');
-
-    const icsContent = [
-      'BEGIN:VCALENDAR',
-      'VERSION:2.0',
-      'PRODID:-//FIR Wok Chinese Cuisine//Staff Schedule//EN',
-      'CALSCALE:GREGORIAN',
-      'METHOD:PUBLISH',
-      events,
-      'END:VCALENDAR',
-    ].join('\r\n');
-
-    const isIosChrome = /iphone|ipad/i.test(ua) && /crios/i.test(ua);
-    const isIosSafari =
-      /iphone|ipad/i.test(ua) && !/crios/i.test(ua) && /safari/i.test(ua);
-
-    if (isIosSafari) {
-      // iPhone Safari 直接唤醒系统日历导入弹窗
-      const dataUri =
-        'data:text/calendar;charset=utf-8,' + encodeURIComponent(icsContent);
-      window.location.href = dataUri;
-    } else {
-      // Chrome / Android / 桌面端通过文件下载触发
-      const blob = new Blob([icsContent], {
-        type: 'text/calendar;charset=utf-8',
-      });
-      const url = URL.createObjectURL(blob);
-      const link = document.createElement('a');
-      link.href = url;
-      link.setAttribute('download', `FIR_Wok_Schedule_${currentUser.name}.ics`);
-      document.body.appendChild(link);
-      link.click();
-      document.body.removeChild(link);
-      URL.revokeObjectURL(url);
-    }
+    const apiUrl = `${window.location.origin}/api/calendar?userId=${encodeURIComponent(
+      currentUser.id
+    )}&minDate=${encodeURIComponent(minDateStr)}`;
 
     setCalendarExported(true);
     setTimeout(() => setCalendarExported(false), 3000);
 
-    // 针对 iPhone 版 Chrome 给出一步引导提示
-    if (isIosChrome) {
+    // 直接跳转至真实 HTTPS .ics 接口，iOS Safari 会直接弹出系统日历导入界面
+    window.location.href = apiUrl;
+
+    if (/iphone|ipad/i.test(ua) && /crios/i.test(ua)) {
       setTimeout(() => {
         alert(
           '日历文件已下载！请点击屏幕底部的「OPEN IN...」，然后选择「日历 / Calendar」并点击「全部添加」。\n\nDownloaded! Tap "OPEN IN..." at the bottom of your screen, choose "Calendar", and tap "Add All".'
         );
-      }, 400);
+      }, 500);
     }
   };
 
@@ -350,7 +282,6 @@ export default function App() {
     return (
       <div className="min-h-screen flex items-center justify-center p-4 bg-gradient-to-br from-[#F4C427] via-[#F7D147] to-[#E5B014]">
         <div className="bg-[#FFFDF7] w-full max-w-sm rounded-3xl shadow-2xl overflow-hidden border-2 border-[#9E1412]/15">
-          {/* 顶部品牌 Logo 横幅 */}
           <div className="bg-[#F4C427] pt-6 pb-4 px-6 flex flex-col items-center border-b border-[#9E1412]/15">
             {!logoError ? (
               <img
@@ -449,7 +380,6 @@ export default function App() {
   // ==========================================
   return (
     <div className="min-h-screen bg-[#FAF7EE] pb-12">
-      {/* 顶部品牌导航栏（FIR Wok 暖金底 + 深砖红） */}
       <header className="bg-[#F4C427] border-b-2 border-[#9E1412]/20 sticky top-0 z-20 shadow-sm">
         <div className="max-w-6xl mx-auto px-3 sm:px-4 py-2.5 flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2.5">
@@ -480,7 +410,6 @@ export default function App() {
           </div>
 
           <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
-            {/* 员工与管理员均可使用：一键导入 Apple / Android 日历 */}
             <button
               onClick={handleExportToCalendar}
               className="flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 bg-[#FFFDF7] hover:bg-amber-50 text-[#9E1412] border border-[#9E1412]/30 text-xs font-bold rounded-xl shadow-xs transition"
@@ -489,7 +418,7 @@ export default function App() {
               {calendarExported ? (
                 <>
                   <Check className="w-3.5 h-3.5 text-emerald-700" />
-                  <span className="text-emerald-800">已生成日历</span>
+                  <span className="text-emerald-800">正在打开日历...</span>
                 </>
               ) : (
                 <>
@@ -499,7 +428,6 @@ export default function App() {
               )}
             </button>
 
-            {/* 仅管理员可见：一键复制中英双语通知 */}
             {isAdmin && (
               <button
                 onClick={handleCopySmsNotice}
@@ -519,7 +447,6 @@ export default function App() {
               </button>
             )}
 
-            {/* 仅管理员可见：管理员工 */}
             {isAdmin && (
               <button
                 onClick={() => setShowStaffModal(true)}
@@ -542,7 +469,6 @@ export default function App() {
       </header>
 
       <main className="max-w-6xl mx-auto px-3 sm:px-4 pt-4">
-        {/* 周次切换控制栏 */}
         <div className="bg-white p-3 rounded-2xl border border-amber-200/80 mb-4 flex flex-wrap items-center justify-between gap-2 shadow-xs">
           <div className="flex items-center gap-1.5">
             <button
@@ -578,7 +504,6 @@ export default function App() {
           </div>
         </div>
 
-        {/* 排班主表格 */}
         <div className="bg-white rounded-2xl border border-amber-200/80 shadow-sm overflow-x-auto">
           <table className="w-full border-collapse min-w-[760px]">
             <thead>
@@ -697,7 +622,6 @@ export default function App() {
         </div>
       </main>
 
-      {/* 排班编辑弹窗 */}
       {editModal && (
         <div className="fixed inset-0 bg-black/50 flex items-center justify-center p-4 z-50">
           <div className="bg-white rounded-3xl w-full max-w-sm p-5 shadow-2xl border border-amber-200">
@@ -827,7 +751,6 @@ export default function App() {
         </div>
       )}
 
-      {/* 员工管理弹窗 */}
       {showStaffModal && (
         <div className="fixed inset-0 bg-black/50 flex items-center justify-center p-4 z-50">
           <div className="bg-white rounded-3xl w-full max-w-md p-5 shadow-2xl max-h-[85vh] overflow-y-auto border border-amber-200">
