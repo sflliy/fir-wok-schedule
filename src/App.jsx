@@ -196,7 +196,23 @@ export default function App() {
     next.setDate(next.getDate() + days);
     setWeekBase(next);
   }
+  const [copiedNotice, setCopiedNotice] = useState(false);
 
+  const handleCopySmsNotice = () => {
+    const startStr = weekDates[0]?.dateStr || '';
+    const endStr = weekDates[6]?.dateStr || '';
+    const appUrl = window.location.origin;
+
+    const text =
+      `[FIR Wok] The schedule for ${startStr} to ${endStr} has been updated. Please log in with your 4-digit PIN to check your shifts:\n` +
+      `${appUrl}\n\n` +
+      `【FIR Wok】${startStr} 至 ${endStr} 排班表已更新，请点击链接使用个人4位PIN码登录查看班次：\n` +
+      `${appUrl}`;
+
+    navigator.clipboard.writeText(text);
+    setCopiedNotice(true);
+    setTimeout(() => setCopiedNotice(false), 2500);
+  };
   if (!currentUser) {
     return (
       <div className="min-h-screen flex items-center justify-center p-4 bg-slate-100">
@@ -296,6 +312,21 @@ export default function App() {
           </div>
 
           <div className="flex items-center gap-2">
+            {isAdmin && (
+              <button
+                onClick={handleCopySmsNotice}
+                className="flex items-center gap-1.5 px-3 py-1.5 bg-amber-500 text-white text-xs font-medium rounded-lg hover:bg-amber-600 transition"
+              >
+                {copiedNotice ? (
+                  <>
+                    <Check className="w-3.5 h-3.5" />
+                    <span>已复制 / Copied</span>
+                  </>
+                ) : (
+                  <span>复制通知 / Copy SMS</span>
+                )}
+              </button>
+            )}
             {isAdmin && (
               <button
                 onClick={() => setShowStaffModal(true)}
