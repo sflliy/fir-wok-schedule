@@ -497,10 +497,22 @@ export default function App() {
             {weekDates[0].dateStr} 至 {weekDates[6].dateStr}
           </div>
 
-          <div className="text-xs text-stone-500 font-medium">
-            {isAdmin
-              ? '💡 点击格子排班 · 顶部可复制双语短信'
-              : '💡 深红高亮为你本人班次 · 点顶部可导入手机日历'}
+          <div className="text-xs text-stone-500 font-medium leading-relaxed">
+            {isAdmin ? (
+              <>
+                <div>💡 点击格子排班 · 顶部可复制双语短信</div>
+                <div className="text-[11px] text-stone-400">
+                  Click any cell to edit shifts · Copy bilingual SMS at the top
+                </div>
+              </>
+            ) : (
+              <>
+                <div>💡 深红高亮为你本人班次 · 点顶部可导入手机日历</div>
+                <div className="text-[11px] text-stone-400">
+                  Dark red = Your shifts · Tap "Calendar" at the top to sync
+                </div>
+              </>
+            )}
           </div>
         </div>
 
