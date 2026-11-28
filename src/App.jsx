@@ -243,10 +243,9 @@ export default function App() {
     setTimeout(() => setCopiedNotice(false), 2500);
   };
 
-  // 一键生成 .ics 日历文件，支持 Apple iPhone 日历与 Android Google 日历导入
+  // 一键生成 .ics 日历文件，支持 Apple / Android 日历导入及浏览器引导
   const handleExportToCalendar = () => {
     if (!currentUser) return;
-    // 获取当前视图所在周起始日期及之后的所有个人班次
     const minDateStr = weekDates[0]?.dateStr || '2000-01-01';
     const myShifts = shifts
       .filter(
@@ -261,10 +260,17 @@ export default function App() {
       return;
     }
 
-    const nowStamp = new Date()
-      .toISOString()
-      .replace(/[-:]/g, '')
-      .split('.')[0] + 'Z';
+    const ua = navigator.userAgent.toLowerCase();
+    // 检测是否在微信内置浏览器打开
+    if (ua.includes('micromessenger')) {
+      alert(
+        '请点击右上角「...」选择「在默认浏览器中打开」，再点击同步日历。\nPlease open this page in Safari or Chrome to add shifts to your calendar.'
+      );
+      return;
+    }
+
+    const nowStamp =
+      new Date().toISOString().replace(/[-:]/g, '').split('.')[0] + 'Z';
 
     const events = myShifts
       .map((s) => {
@@ -300,20 +306,41 @@ export default function App() {
       'END:VCALENDAR',
     ].join('\r\n');
 
-    const blob = new Blob([icsContent], {
-      type: 'text/calendar;charset=utf-8',
-    });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.href = url;
-    link.setAttribute('download', `FIR_Wok_Schedule_${currentUser.name}.ics`);
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
-    URL.revokeObjectURL(url);
+    const isIosChrome = /iphone|ipad/i.test(ua) && /crios/i.test(ua);
+    const isIosSafari =
+      /iphone|ipad/i.test(ua) && !/crios/i.test(ua) && /safari/i.test(ua);
+
+    if (isIosSafari) {
+      // iPhone Safari 直接唤醒系统日历导入弹窗
+      const dataUri =
+        'data:text/calendar;charset=utf-8,' + encodeURIComponent(icsContent);
+      window.location.href = dataUri;
+    } else {
+      // Chrome / Android / 桌面端通过文件下载触发
+      const blob = new Blob([icsContent], {
+        type: 'text/calendar;charset=utf-8',
+      });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.setAttribute('download', `FIR_Wok_Schedule_${currentUser.name}.ics`);
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      URL.revokeObjectURL(url);
+    }
 
     setCalendarExported(true);
     setTimeout(() => setCalendarExported(false), 3000);
+
+    // 针对 iPhone 版 Chrome 给出一步引导提示
+    if (isIosChrome) {
+      setTimeout(() => {
+        alert(
+          '日历文件已下载！请点击屏幕底部的「OPEN IN...」，然后选择「日历 / Calendar」并点击「全部添加」。\n\nDownloaded! Tap "OPEN IN..." at the bottom of your screen, choose "Calendar", and tap "Add All".'
+        );
+      }, 400);
+    }
   };
 
   // ==========================================
